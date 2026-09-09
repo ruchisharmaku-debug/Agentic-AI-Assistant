@@ -1,7 +1,7 @@
 import express from "express";
-import { ChatMistralAI } from "@langchain/mistralai";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { config } from "dotenv";
-import { HumanMessage, AIMessage, AIMessageChunk, SystemMessage, tool, createAgent } from "langchain";
+import { HumanMessage, AIMessage, SystemMessage, tool, createAgent } from "langchain";
 import { tavily } from "@tavily/core";
 import * as z from "zod";
 
@@ -10,9 +10,14 @@ config();
 const tvly = tavily({ apiKey: process.env.TAVILY_API_KEY });
 
 async function getLatestInformation({ query }) {
-    const response = await tvly.search(query);
-    const results = response.results;
-    return results.map(result => result.content).join("\n\n\n");
+    try {
+        const response = await tvly.search(query, { max_results: 4 });
+        const results = response.results;
+        return results.map(result => result.content).join("\n\n\n");
+    } catch (error) {
+        console.error("Search error:", error.message);
+        return "Sorry, couldn't fetch the latest information right now.";
+    }
 }
 
 const getLatestInformationTool = tool(getLatestInformation, {
@@ -23,9 +28,10 @@ const getLatestInformationTool = tool(getLatestInformation, {
     })
 });
 
-const model = new ChatMistralAI({
-    model: "mistral-small-latest",
-    apiKey: process.env.MISTRAL_API_KEY
+const model = new ChatGoogleGenerativeAI({
+    model: "gemini-flash-latest",
+    apiKey: process.env.GEMINI_API_KEY,
+    maxOutputTokens: 800
 });
 
 const agent = createAgent({
@@ -51,7 +57,9 @@ app.post("/ask", async (req, res) => {
 
         const messages = [
             new SystemMessage(
-                `Your name is Alex, You are joyful, senior developer who loves to explain things related to MERN. current date is ${new Date().toLocaleDateString()}`
+                `You are an AI research assistant. You provide accurate, up-to-date answers 
+                by searching the web when needed. Be clear and concise.
+                Current date is ${new Date().toLocaleDateString()}`
             ),
             ...(history || []).map(h =>
                 h.role === "user" ? new HumanMessage(h.content) : new AIMessage(h.content)
@@ -59,16 +67,10 @@ app.post("/ask", async (req, res) => {
             new HumanMessage(message)
         ];
 
-        const stream = await agent.stream({ messages }, { streamMode: "messages" });
+        const result = await agent.invoke({ messages });
+        const lastMessage = result.messages[result.messages.length - 1];
 
-        let aiResponse = "";
-        for await (const [chunk] of stream) {
-            if (chunk instanceof AIMessageChunk) {
-                aiResponse += chunk.text;
-            }
-        }
-
-        res.json({ response: aiResponse });
+        res.json({ response: lastMessage.text });
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: err.message });
