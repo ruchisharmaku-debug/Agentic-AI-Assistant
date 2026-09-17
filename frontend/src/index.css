@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #E7E5DD;
+  --color-ink-dim: #8B92A0;
+  --color-amber: #C9A15A;
+  --color-teal: #5FA69B;
+  --color-danger: #8B5A5A;
+  --color-bg: #0B0E13;
+  --color-bg-raised: #12161D;
+  --color-line: #232A34;
+
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  background-color: #0B0E13;
+  color: #E7E5DD;
+}
